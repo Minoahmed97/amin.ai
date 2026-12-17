@@ -21,9 +21,9 @@ export function validateLoginCredentials(username: string, password: string): bo
 }
 
 function getSessionSecret(): string {
-  const secret = process.env.APP_SESSION_SECRET;
+  const secret = process.env.APP_SESSION_SECRET?.trim();
   if (!secret || secret.length < 32) {
-    throw new Error("APP_SESSION_SECRET must contain at least 32 characters");
+    throw new Error("APP_SESSION_SECRET_INVALID");
   }
   return secret;
 }
@@ -44,7 +44,12 @@ export function verifySessionToken(token: string | undefined): boolean {
   if (separator <= 0) return false;
   const encoded = token.slice(0, separator);
   const suppliedSignature = token.slice(separator + 1);
-  const expectedSignature = createHmac("sha256", getSessionSecret()).update(encoded).digest("base64url");
+  let expectedSignature: string;
+  try {
+    expectedSignature = createHmac("sha256", getSessionSecret()).update(encoded).digest("base64url");
+  } catch {
+    return false;
+  }
   if (!constantTimeEqual(suppliedSignature, expectedSignature)) return false;
   try {
     const payload = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8")) as SessionPayload;
