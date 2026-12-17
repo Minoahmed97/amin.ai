@@ -107,11 +107,7 @@ async function extractWordFile(file: PendingFile): Promise<number> {
 
 async function pdfDocumentFromBuffer(buffer: Buffer) {
   const canvasModule = await import("@napi-rs/canvas");
-  const globals = globalThis as typeof globalThis & {
-    DOMMatrix?: typeof canvasModule.DOMMatrix;
-    ImageData?: typeof canvasModule.ImageData;
-    Path2D?: typeof canvasModule.Path2D;
-  };
+  const globals = globalThis as unknown as Record<string, unknown>;
   globals.DOMMatrix ??= canvasModule.DOMMatrix;
   globals.ImageData ??= canvasModule.ImageData;
   globals.Path2D ??= canvasModule.Path2D;
@@ -120,7 +116,6 @@ async function pdfDocumentFromBuffer(buffer: Buffer) {
     data: new Uint8Array(buffer),
     useSystemFonts: true,
     disableFontFace: true,
-    isEvalSupported: false,
   }).promise;
 }
 
@@ -163,7 +158,7 @@ async function extractPdfPageBatch(
         const canvas = canvasModule.createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
         const context = canvas.getContext("2d");
         await page.render({
-          canvasContext: context as unknown as CanvasRenderingContext2D,
+          canvasContext: context as never,
           viewport,
         }).promise;
         const image = canvas.toBuffer("image/png").toString("base64");
