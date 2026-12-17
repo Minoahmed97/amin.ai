@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/auth";
 import PwaRegister from "@/components/pwa-register";
@@ -28,7 +29,7 @@ export default async function HomePage() {
           <div><div className="brand-name">أمين</div><div className="brand-subtitle">المساعد القانوني المصري</div></div>
         </div>
         <div className="topbar-actions">
-          <a className="ghost-button" href="/cases">سجل القضايا</a>
+          <Link className="ghost-button" href="/cases">سجل القضايا</Link>
           <form action="/api/auth/logout" method="post">
             <button className="ghost-button" type="submit">تسجيل الخروج</button>
           </form>
@@ -47,7 +48,7 @@ export default async function HomePage() {
               <div className="module-icon" aria-hidden="true">{item.icon}</div>
               <h3>{item.title}</h3>
               <p>{item.description}</p>
-              {item.href ? <p><a href={item.href}>فتح الوحدة ←</a></p> : <span className="status-note">ضمن خطة التنفيذ</span>}
+              {item.href ? <p><Link href={item.href}>فتح الوحدة ←</Link></p> : <span className="status-note">ضمن خطة التنفيذ</span>}
             </article>
           ))}
         </div>

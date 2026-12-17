@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import FileUploader from "@/components/file-uploader";
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/auth";
@@ -35,7 +36,7 @@ export default async function CaseDetailPage({
     return (
       <main className="auth-wrap"><section className="auth-card">
         <h1>تعذر تحميل القضية</h1><p>تحقق من اتصال قاعدة البيانات وإعداد المخطط.</p>
-        <a href="/cases">العودة إلى سجل القضايا</a>
+        <Link href="/cases">العودة إلى سجل القضايا</Link>
       </section></main>
     );
   }
@@ -44,11 +45,11 @@ export default async function CaseDetailPage({
   return (
     <main className="app-shell">
       <header className="topbar">
-        <a className="brand" href="/cases">
+        <Link className="brand" href="/cases">
           <div className="brand-mark">أ</div>
           <div><div className="brand-name">أمين</div><div className="brand-subtitle">ملف القضية</div></div>
-        </a>
-        <a className="ghost-button" href="/cases">كل القضايا</a>
+        </Link>
+        <Link className="ghost-button" href="/cases">كل القضايا</Link>
       </header>
       <section className="container">
         <div className="welcome">
@@ -57,8 +58,8 @@ export default async function CaseDetailPage({
           <p>{caseRecord.summary || "سيظهر هنا ملخص القضية بعد بدء التحليل."}</p>
         </div>
         <div className="topbar-actions">
-          <a className="ghost-button" href={"/deconstruct?caseId=" + caseId}>فتح التفنيد</a>
-          <a className="ghost-button" href={"/drafting?caseId=" + caseId}>فتح الصياغة</a>
+          <Link className="ghost-button" href={"/deconstruct?caseId=" + caseId}>فتح التفنيد</Link>
+          <Link className="ghost-button" href={"/drafting?caseId=" + caseId}>فتح الصياغة</Link>
         </div>
         <FileUploader caseId={caseId} />
         <div className="section-heading"><h2>الأوراق المحفوظة</h2><span>{files.length} ملفاً</span></div>
