@@ -13,7 +13,7 @@
   "dependencies": {
     "@google/genai": "^2.3.0",
     "@neondatabase/serverless": "^1.0.2",
-    "@vercel/blob": "^2.0.0",
+    "@vercel/blob": "^2.3.0",
     "docx": "^9.5.1",
     "lucide-react": "^0.468.0",
     "mammoth": "^1.11.0",

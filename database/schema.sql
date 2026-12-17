@@ -15,8 +15,8 @@ create table if not exists case_files (
   case_id uuid references cases(id) on delete cascade,
   original_name text not null,
   mime_type text not null,
-  byte_size bigint not null,
-  blob_pathname text not null,
+  byte_size bigint not null default 0,
+  blob_pathname text not null unique,
   extracted_text text not null default '',
   extraction_status text not null default 'pending'
     check (extraction_status in ('pending','processing','completed','failed')),

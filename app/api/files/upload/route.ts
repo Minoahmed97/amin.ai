@@ -56,14 +56,10 @@ export async function POST(request: Request) {
         if (!cases.length) throw new Error("CASE_NOT_FOUND");
 
         return {
-          access: "private",
           allowedContentTypes: allowedTypes,
           maximumSizeInBytes: 50 * 1024 * 1024,
           addRandomSuffix: true,
-          tokenPayload: JSON.stringify({
-            caseId: parsed.data.caseId,
-            originalName,
-          }),
+          tokenPayload: JSON.stringify({ caseId: parsed.data.caseId, originalName }),
         };
       },
       onUploadCompleted: async ({ blob, tokenPayload }) => {
