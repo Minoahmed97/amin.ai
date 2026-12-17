@@ -74,14 +74,17 @@ export default function LegalWorkspace({ mode, caseId }: Props) {
     return () => { alive = false; };
   }, [loadRecentJobs, mode, caseId]);
 
+  const activeJobId = activeJob?.id;
+  const activeJobStatus = activeJob?.status;
+
   useEffect(() => {
-    if (!activeJob || !isActive(activeJob.status)) return;
+    if (!activeJobId || !activeJobStatus || !isActive(activeJobStatus)) return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
 
     async function refreshJob() {
       try {
-        const response = await fetch("/api/jobs/" + activeJob!.id, { cache: "no-store" });
+        const response = await fetch("/api/jobs/" + activeJobId, { cache: "no-store" });
         if (!response.ok) throw new Error("تعذر تحديث حالة المهمة.");
         const updated = await response.json() as LegalJob;
         if (cancelled) return;
@@ -98,7 +101,7 @@ export default function LegalWorkspace({ mode, caseId }: Props) {
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
-  }, [activeJob?.id, activeJob?.status, router]);
+  }, [activeJobId, activeJobStatus, router]);
 
   async function submitJob(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

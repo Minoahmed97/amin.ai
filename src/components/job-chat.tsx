@@ -36,15 +36,21 @@ export default function JobChat({ parentJobId, onApplied }: Props) {
     }
   }, [parentJobId]);
 
-  useEffect(() => { void loadChats(); }, [loadChats]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void loadChats(); }, 0);
+    return () => window.clearTimeout(timer);
+  }, [loadChats]);
+
+  const activeChatId = activeChat?.id;
+  const activeChatStatus = activeChat?.status;
 
   useEffect(() => {
-    if (!activeChat || !isActive(activeChat.status)) return;
+    if (!activeChatId || !activeChatStatus || !isActive(activeChatStatus)) return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     async function refresh() {
       try {
-        const response = await fetch("/api/jobs/" + activeChat!.id, { cache: "no-store" });
+        const response = await fetch("/api/jobs/" + activeChatId, { cache: "no-store" });
         const updated = await response.json() as ChatJob;
         if (!response.ok) throw new Error("تعذر تحديث الشات.");
         if (cancelled) return;
@@ -57,7 +63,7 @@ export default function JobChat({ parentJobId, onApplied }: Props) {
     }
     timer = setTimeout(refresh, 1200);
     return () => { cancelled = true; if (timer) clearTimeout(timer); };
-  }, [activeChat?.id, activeChat?.status, loadChats]);
+  }, [activeChatId, activeChatStatus, loadChats]);
 
   async function sendMessage(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
