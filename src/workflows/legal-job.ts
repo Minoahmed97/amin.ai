@@ -1,0 +1,173 @@
+import { neon } from "@neondatabase/serverless";
+import { runGemini, type InlineImage } from "@/lib/gemini/client";
+import { buildLegalPrompt } from "@/lib/legal-prompts";
+
+type LegalJobType = "deconstruct" | "draft" | "extract" | "chat";
+type SourceMode = "free" | "deconstruct" | "files" | "chat";
+
+type JobInput = {
+  prompt: string;
+  documentType?: string;
+  images?: InlineImage[];
+};
+
+type JobRow = {
+  id: string;
+  job_type: LegalJobType;
+  source_mode: SourceMode;
+  input_payload: JobInput;
+};
+
+function db() {
+  const url = process.env.DATABASE_URL;
+  if (!url) throw new Error("DATABASE_URL_MISSING");
+  return neon(url);
+}
+
+async function loadLegalJob(jobId: string): Promise<JobRow | null> {
+  "use step";
+  const sql = db();
+  const rows = await sql`
+    select id::text, job_type, source_mode, input_payload
+    from legal_jobs where id = ${jobId}::uuid limit 1
+  `;
+  return (rows[0] as unknown as JobRow | undefined) ?? null;
+}
+
+async function setLegalJobRunning(jobId: string): Promise<void> {
+  "use step";
+  const sql = db();
+  await sql`
+    update legal_jobs
+    set status = 'running', error_code = null, updated_at = now()
+    where id = ${jobId}::uuid and status not in ('completed','cancelled')
+  `;
+  await sql`
+    insert into legal_job_events (job_id, event_type, details)
+    values (${jobId}::uuid, 'started', '{}'::jsonb)
+  `;
+}
+
+async function generateLegalSegment(
+  jobId: string,
+  purpose: "general" | "vision",
+  prompt: string,
+  images: InlineImage[] | undefined,
+  segment: number
+): Promise<{ needsContinuation: boolean; characters: number }> {
+  "use step";
+  const sql = db();
+  const result = await runGemini({ purpose, prompt, images });
+  const needsContinuation = result.text.includes("[استكمال مطلوب]");
+  const cleanText = result.text.replace(/\s*\[استكمال مطلوب\]\s*$/u, "").trimEnd();
+  await sql`
+    update legal_jobs
+    set result_text = case
+          when ${segment} = 0 then ${cleanText}
+          else result_text || E'\\n' || ${cleanText}
+        end,
+        progress = jsonb_build_object(
+          'segment', ${segment + 1},
+          'characters', length(case when ${segment} = 0 then ${cleanText} else result_text || E'\\n' || ${cleanText} end),
+          'model', ${result.model},
+          'keyIndex', ${result.keyIndex},
+          'continuationRequired', ${needsContinuation}
+        ),
+        updated_at = now()
+    where id = ${jobId}::uuid
+  `;
+  await sql`
+    insert into legal_job_events (job_id, event_type, details)
+    values (
+      ${jobId}::uuid,
+      'segment_completed',
+      jsonb_build_object('segment', ${segment + 1}, 'characters', length(${cleanText}), 'model', ${result.model})
+    )
+  `;
+  return { needsContinuation, characters: cleanText.length };
+}
+
+async function completeLegalJob(jobId: string, status: "completed" | "partial"): Promise<void> {
+  "use step";
+  const sql = db();
+  await sql`
+    update legal_jobs
+    set status = ${status}, completed_at = now(), updated_at = now()
+    where id = ${jobId}::uuid
+  `;
+  await sql`
+    insert into legal_job_events (job_id, event_type, details)
+    values (${jobId}::uuid, ${status}, '{}'::jsonb)
+  `;
+}
+
+async function failLegalJob(jobId: string): Promise<void> {
+  "use step";
+  const sql = db();
+  await sql`
+    update legal_jobs
+    set status = 'failed', error_code = 'WORKFLOW_STEP_FAILED', updated_at = now()
+    where id = ${jobId}::uuid and status <> 'completed'
+  `;
+  await sql`
+    insert into legal_job_events (job_id, event_type, details)
+    values (${jobId}::uuid, 'failed', '{"code":"WORKFLOW_STEP_FAILED"}'::jsonb)
+  `;
+}
+
+export async function legalJobWorkflow(jobId: string) {
+  "use workflow";
+  try {
+    const job = await loadLegalJob(jobId);
+    if (!job) throw new Error("LEGAL_JOB_NOT_FOUND");
+    await setLegalJobRunning(jobId);
+
+    const input = job.input_payload;
+    const basePrompt = buildLegalPrompt({
+      jobType: job.job_type,
+      sourceMode: job.source_mode,
+      prompt: input.prompt,
+      documentType: input.documentType,
+    });
+    const purpose = job.job_type === "extract" ? "vision" : "general";
+    const maxSegments = 6;
+    let continuationRequired = true;
+    let segment = 0;
+    let priorText = "";
+
+    while (continuationRequired && segment < maxSegments) {
+      const prompt = segment === 0
+        ? basePrompt
+        : [
+            "استكمل النص القانوني السابق من آخر كلمة دون إعادة ما سبق أو تلخيصه.",
+            "لا تغير أسماء الأطراف أو الوقائع أو الطلبات أو المراجع.",
+            "عند اكتمال النص تماماً لا تضع علامة الاستكمال.",
+            "النص السابق حتى الآن:",
+            priorText.slice(-9000),
+            "ابدأ من الموضع التالي مباشرة:",
+          ].join("\n\n");
+
+      const result = await generateLegalSegment(
+        jobId,
+        purpose,
+        prompt,
+        segment === 0 ? input.images : undefined,
+        segment
+      );
+      continuationRequired = result.needsContinuation;
+      segment += 1;
+
+      if (continuationRequired) {
+        const sql = neon(process.env.DATABASE_URL!);
+        const rows = await sql`select result_text from legal_jobs where id = ${jobId}::uuid`;
+        priorText = String((rows[0] as { result_text?: string } | undefined)?.result_text || "");
+      }
+    }
+
+    await completeLegalJob(jobId, continuationRequired ? "partial" : "completed");
+    return { jobId, status: continuationRequired ? "partial" : "completed", segments: segment };
+  } catch (error) {
+    await failLegalJob(jobId);
+    throw error;
+  }
+}

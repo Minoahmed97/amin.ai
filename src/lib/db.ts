@@ -1,0 +1,7 @@
+import { neon } from "@neondatabase/serverless";
+
+export function getDb() {
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) throw new Error("DATABASE_URL_MISSING");
+  return neon(connectionString);
+}
