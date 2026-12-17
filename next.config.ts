@@ -4,7 +4,7 @@ import { withWorkflow } from "workflow/next";
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
-  serverExternalPackages: ["pdfjs-dist"],
+  serverExternalPackages: ["pdfjs-dist", "@napi-rs/canvas", "word-extractor"],
 };
 
 export default withWorkflow(nextConfig);
