@@ -25,19 +25,24 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const requestedType = url.searchParams.get("jobType");
   const requestedCase = url.searchParams.get("caseId");
+  const parentJobId = url.searchParams.get("parentJobId");
   const validType = requestedType ? z.enum(jobTypes).safeParse(requestedType) : { success: true as const, data: null };
   if (!validType.success) return NextResponse.json({ error: "نوع المهمة غير صالح." }, { status: 400 });
-  if (requestedCase && !z.string().uuid().safeParse(requestedCase).success) {
-    return NextResponse.json({ error: "رقم القضية غير صالح." }, { status: 400 });
-  }
+  if (requestedCase && !z.string().uuid().safeParse(requestedCase).success) return NextResponse.json({ error: "رقم القضية غير صالح." }, { status: 400 });
+  if (parentJobId && !z.string().uuid().safeParse(parentJobId).success) return NextResponse.json({ error: "رقم المهمة الأصلية غير صالح." }, { status: 400 });
+
   try {
     const sql = getDb();
     const jobs = await sql`
       select id::text, case_id::text, job_type, source_mode, status,
-             result_text, progress, error_code, updated_at, completed_at
+             result_text, progress, error_code, updated_at, completed_at,
+             input_payload->>'parentJobId' as parent_job_id,
+             input_payload->>'operation' as operation,
+             input_payload->>'userMessage' as user_message
       from legal_jobs
       where (${validType.data}::text is null or job_type = ${validType.data}::text)
         and (${requestedCase}::uuid is null or case_id = ${requestedCase}::uuid)
+        and (${parentJobId}::uuid is null or input_payload->>'parentJobId' = ${parentJobId})
       order by created_at desc limit 30
     `;
     return NextResponse.json({ jobs }, { headers: { "Cache-Control": "no-store" } });
@@ -79,18 +84,11 @@ export async function POST(request: Request) {
         limit 1
       `;
       const source = sourceRows[0] as { result_text: string; case_id: string | null } | undefined;
-      if (!source || !source.result_text.trim()) {
-        return NextResponse.json({ error: "تقرير التفنيد المحدد غير مكتمل أو غير موجود." }, { status: 409 });
-      }
-      if (parsed.data.caseId && source.case_id !== parsed.data.caseId) {
-        return NextResponse.json({ error: "تقرير التفنيد لا ينتمي إلى ملف القضية المحدد." }, { status: 409 });
-      }
+      if (!source || !source.result_text.trim()) return NextResponse.json({ error: "تقرير التفنيد المحدد غير مكتمل أو غير موجود." }, { status: 409 });
+      if (parsed.data.caseId && source.case_id !== parsed.data.caseId) return NextResponse.json({ error: "تقرير التفنيد لا ينتمي إلى ملف القضية المحدد." }, { status: 409 });
       prompt = [
         "حزمة التنفيذ القانونية المعتمدة من واجهة التفنيد (مصدرها التقرير المحدد، ويجب تنفيذها كما هي دون إعادة تحليل القضية):",
-        source.result_text,
-        "",
-        "تعليمات المحامي الإضافية للصياغة:",
-        parsed.data.prompt,
+        source.result_text, "", "تعليمات المحامي الإضافية للصياغة:", parsed.data.prompt,
       ].join("\n");
     }
 
@@ -101,31 +99,20 @@ export async function POST(request: Request) {
         ${parsed.data.jobType},
         ${parsed.data.sourceMode},
         'queued',
-        ${JSON.stringify({
-          prompt,
-          documentType: parsed.data.documentType,
-          sourceJobId: parsed.data.sourceJobId,
-        })}::jsonb
+        ${JSON.stringify({ prompt, documentType: parsed.data.documentType, sourceJobId: parsed.data.sourceJobId })}::jsonb
       )
       returning id::text
     `;
     jobId = String((rows[0] as { id: string }).id);
 
     const run = await start(legalJobWorkflow, [jobId]);
-    await sql`
-      update legal_jobs set workflow_run_id = ${run.runId}, updated_at = now()
-      where id = ${jobId}::uuid
-    `;
+    await sql`update legal_jobs set workflow_run_id = ${run.runId}, updated_at = now() where id = ${jobId}::uuid`;
     return NextResponse.json({ jobId, runId: run.runId, status: "queued" }, { status: 202 });
   } catch (error) {
     if (jobId && sql) {
-      await sql`
-        update legal_jobs set status = 'failed', error_code = 'JOB_START_FAILED', updated_at = now()
-        where id = ${jobId}::uuid and status = 'queued'
-      `.catch(() => undefined);
+      await sql`update legal_jobs set status = 'failed', error_code = 'JOB_START_FAILED', updated_at = now() where id = ${jobId}::uuid and status = 'queued'`.catch(() => undefined);
     }
     const code = error instanceof Error ? error.message : "JOB_START_FAILED";
-    const safeCode = code === "DATABASE_URL_MISSING" ? code : "JOB_START_FAILED";
-    return NextResponse.json({ error: "تعذر بدء المهمة.", code: safeCode }, { status: 503 });
+    return NextResponse.json({ error: "تعذر بدء المهمة.", code: code === "DATABASE_URL_MISSING" ? code : "JOB_START_FAILED" }, { status: 503 });
   }
 }
