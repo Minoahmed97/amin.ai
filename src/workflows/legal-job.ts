@@ -4,19 +4,8 @@ import { buildLegalPrompt } from "@/lib/legal-prompts";
 
 type LegalJobType = "deconstruct" | "draft" | "extract" | "chat";
 type SourceMode = "free" | "deconstruct" | "files" | "chat";
-
-type JobInput = {
-  prompt: string;
-  documentType?: string;
-  images?: InlineImage[];
-};
-
-type JobRow = {
-  id: string;
-  job_type: LegalJobType;
-  source_mode: SourceMode;
-  input_payload: JobInput;
-};
+type JobInput = { prompt: string; documentType?: string; images?: InlineImage[] };
+type JobRow = { id: string; job_type: LegalJobType; source_mode: SourceMode; input_payload: JobInput };
 
 function db() {
   const url = process.env.DATABASE_URL;
@@ -64,11 +53,10 @@ async function generateLegalSegment(
     update legal_jobs
     set result_text = case
           when ${segment} = 0 then ${cleanText}
-          else result_text || E'\\n' || ${cleanText}
+          else result_text || chr(10) || ${cleanText}
         end,
         progress = jsonb_build_object(
           'segment', ${segment + 1},
-          'characters', length(case when ${segment} = 0 then ${cleanText} else result_text || E'\\n' || ${cleanText} end),
           'model', ${result.model},
           'keyIndex', ${result.keyIndex},
           'continuationRequired', ${needsContinuation}
@@ -85,6 +73,13 @@ async function generateLegalSegment(
     )
   `;
   return { needsContinuation, characters: cleanText.length };
+}
+
+async function readLegalJobResult(jobId: string): Promise<string> {
+  "use step";
+  const sql = db();
+  const rows = await sql`select result_text from legal_jobs where id = ${jobId}::uuid`;
+  return String((rows[0] as { result_text?: string } | undefined)?.result_text || "");
 }
 
 async function completeLegalJob(jobId: string, status: "completed" | "partial"): Promise<void> {
@@ -156,12 +151,7 @@ export async function legalJobWorkflow(jobId: string) {
       );
       continuationRequired = result.needsContinuation;
       segment += 1;
-
-      if (continuationRequired) {
-        const sql = neon(process.env.DATABASE_URL!);
-        const rows = await sql`select result_text from legal_jobs where id = ${jobId}::uuid`;
-        priorText = String((rows[0] as { result_text?: string } | undefined)?.result_text || "");
-      }
+      if (continuationRequired) priorText = await readLegalJobResult(jobId);
     }
 
     await completeLegalJob(jobId, continuationRequired ? "partial" : "completed");

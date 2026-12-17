@@ -8,7 +8,7 @@ const DEFAULT_MODELS = {
 export function getGeminiModels(purpose: GeminiPurpose): string[] {
   const variable = purpose === "general" ? "GEMINI_GENERAL_MODELS" : "GEMINI_VISION_MODELS";
   const configured = (process.env[variable] || "")
-    .split(/[\\s,;]+/)
+    .split(/[\s,;]+/)
     .map((model) => model.trim())
     .filter(Boolean);
   return configured.length ? [...new Set(configured)] : DEFAULT_MODELS[purpose];

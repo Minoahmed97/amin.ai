@@ -15,7 +15,7 @@ function readNumberedKeys(prefix: "GEMINI_GENERAL" | "GEMINI_VISION"): string[] 
 export function getGeminiKeys(purpose: GeminiPurpose): string[] {
   const prefix = purpose === "general" ? "GEMINI_GENERAL" : "GEMINI_VISION";
   const combined = (process.env[prefix + "_KEYS"] || "")
-    .split(/[\\s,;]+/)
+    .split(/[\s,;]+/)
     .map((key) => key.trim())
     .filter(Boolean);
   return [...new Set([...combined, ...readNumberedKeys(prefix)])];
