@@ -28,6 +28,7 @@ export default function LegalWorkspace({ mode, caseId }: Props) {
   const router = useRouter();
   const [facts, setFacts] = useState("");
   const [requests, setRequests] = useState("");
+  const [extractedDocuments, setExtractedDocuments] = useState("");
   const [draftText, setDraftText] = useState("");
   const [documentType, setDocumentType] = useState("");
   const [draftMode, setDraftMode] = useState<"free" | "deconstruct">("free");
@@ -53,6 +54,14 @@ export default function LegalWorkspace({ mode, caseId }: Props) {
       setLoading(true);
       try {
         await loadRecentJobs();
+        if (mode === "deconstruct" && caseId) {
+          const caseResponse = await fetch("/api/cases/" + caseId + "/extract", { cache: "no-store" });
+          const caseData = await caseResponse.json().catch(() => ({}));
+          if (alive && caseResponse.ok) {
+            setExtractedDocuments(caseData.extractedText || "");
+            setRequests(caseData.case?.requests || "");
+          }
+        }
         if (mode === "draft") {
           const params = new URLSearchParams({ jobType: "deconstruct" });
           if (caseId) params.set("caseId", caseId);
@@ -106,8 +115,8 @@ export default function LegalWorkspace({ mode, caseId }: Props) {
   async function submitJob(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
-    if (mode === "deconstruct" && !facts.trim()) {
-      setError("أدخل الوقائع أو النصوص المستخرجة أولاً.");
+    if (mode === "deconstruct" && !facts.trim() && !extractedDocuments.trim()) {
+      setError("أدخل الوقائع أو استخرج نصوص المستندات أولاً.");
       return;
     }
     if (mode === "draft" && !draftText.trim()) {
@@ -193,8 +202,14 @@ export default function LegalWorkspace({ mode, caseId }: Props) {
         <h2>{mode === "deconstruct" ? "مدخلات التفنيد" : "مدخلات الصياغة القانونية"}</h2>
         {mode === "deconstruct" ? (
           <>
-            <VoiceTextarea id="facts" label="الوقائع" value={facts} onChange={setFacts}
-              placeholder="أدخل الوقائع والنصوص المستخرجة من الأوراق..." rows={9} required />
+            {extractedDocuments ? (
+              <details className="extracted-panel" open>
+                <summary>النصوص المستخرجة من الملفات المحفوظة</summary>
+                <pre className="extracted-text" dir="rtl">{extractedDocuments}</pre>
+              </details>
+            ) : null}
+            <VoiceTextarea id="facts" label="وقائع أو تعليمات إضافية من المحامي" value={facts} onChange={setFacts}
+              placeholder="أضف الوقائع التي تريد إيضاحها أو تصحيحها..." rows={7} />
             <VoiceTextarea id="requests" label="الطلبات" value={requests} onChange={setRequests}
               placeholder="اكتب طلباتك، أو اتركها فارغة ليحدد النظام ما تدعمه الأوراق..." rows={4} />
           </>

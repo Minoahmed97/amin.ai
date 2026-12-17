@@ -35,8 +35,21 @@ export default function FileUploader({ caseId }: Props) {
         setStatus("تم حفظ " + (index + 1) + " من " + selected.length + " ملفات.");
       }
       if (inputRef.current) inputRef.current.value = "";
+      setStatus("تم رفع الملفات. جارٍ بدء استخراج النصوص بالتتابع...");
+      let started = false;
+      for (let attempt = 0; attempt < 6; attempt += 1) {
+        const response = await fetch("/api/cases/" + caseId + "/extract", { method: "POST" });
+        const data = await response.json().catch(() => ({}));
+        if (response.ok) {
+          started = true;
+          setStatus("تم حفظ الملفات وبدء استخراج النصوص في الخلفية.");
+          break;
+        }
+        if (response.status !== 409) throw new Error(data.error || "تعذر بدء استخراج الملفات.");
+        await new Promise((resolve) => setTimeout(resolve, 700));
+      }
+      if (!started) setStatus("تم حفظ الملفات. لا توجد ملفات معلقة للاستخراج أو أن المعالجة بدأت بالفعل.");
       router.refresh();
-      setStatus("اكتمل رفع الملفات وتسجيلها في ملف القضية.");
     } catch {
       setError("تعذر رفع أحد الملفات. الملفات التي اكتمل رفعها تظل محفوظة في القضية.");
     } finally {
