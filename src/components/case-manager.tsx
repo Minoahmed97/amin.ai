@@ -1,6 +1,7 @@
 "use client";
 
 import type { FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -55,12 +56,12 @@ export default function CaseManager({ cases }: { cases: CaseItem[] }) {
       ) : (
         <div className="module-grid">
           {cases.map((item) => (
-            <a className="module-card" href={"/cases/" + item.id} key={item.id}>
+            <Link className="module-card" href={"/cases/" + item.id} key={item.id}>
               <div className="module-icon" aria-hidden="true">▣</div>
               <h3>{item.title}</h3>
               <p>{item.summary || "لم يُنشأ ملخص القضية بعد."}</p>
               <span className="status-note">فتح ملف القضية</span>
-            </a>
+            </Link>
           ))}
         </div>
       )}

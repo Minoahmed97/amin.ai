@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import TemplateManager from "@/components/template-manager";
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/auth";
@@ -14,10 +15,10 @@ export default async function TemplatesPage() {
   return (
     <main className="app-shell">
       <header className="topbar">
-        <a className="brand" href="/"><div className="brand-mark">أ</div><div>
+        <Link className="brand" href="/"><div className="brand-mark">أ</div><div>
           <div className="brand-name">أمين</div><div className="brand-subtitle">خزينة النماذج السابقة</div>
-        </div></a>
-        <a className="ghost-button" href="/">الرئيسية</a>
+        </div></Link>
+        <Link className="ghost-button" href="/">الرئيسية</Link>
       </header>
       <section className="container">
         <div className="welcome">

@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import LegalWorkspace from "@/components/legal-workspace";
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/auth";
@@ -20,10 +21,10 @@ export default async function DraftingPage({
   return (
     <main className="app-shell">
       <header className="topbar">
-        <a className="brand" href="/"><div className="brand-mark">أ</div><div>
+        <Link className="brand" href="/"><div className="brand-mark">أ</div><div>
           <div className="brand-name">أمين</div><div className="brand-subtitle">واجهة الصياغة القانونية</div>
-        </div></a>
-        <a className="ghost-button" href="/cases">سجل القضايا</a>
+        </div></Link>
+        <Link className="ghost-button" href="/cases">سجل القضايا</Link>
       </header>
       <section className="container">
         <div className="welcome">
