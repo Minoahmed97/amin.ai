@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/auth";
 import PwaRegister from "@/components/pwa-register";
+import NotificationEnable from "@/components/notification-enable";
 
 const modules = [
   { icon: "⚖", title: "التفنيد", description: "استخراج الوقائع من المستندات، تحليل نقاط القوة والضعف، وتحديد نوع العمل القانوني." },
@@ -14,9 +15,8 @@ const modules = [
 
 export default async function HomePage() {
   const cookieStore = await cookies();
-  const token = cookieStore.get(SESSION_COOKIE)?.value;
   let valid = false;
-  try { valid = verifySessionToken(token); } catch { valid = false; }
+  try { valid = verifySessionToken(cookieStore.get(SESSION_COOKIE)?.value); } catch { valid = false; }
   if (!valid) redirect("/login");
 
   return (
@@ -31,6 +31,7 @@ export default async function HomePage() {
           </div>
         </div>
         <div className="topbar-actions">
+          <a className="ghost-button" href="/cases">سجل القضايا</a>
           <form action="/api/auth/logout" method="post">
             <button className="ghost-button" type="submit">تسجيل الخروج</button>
           </form>
@@ -56,6 +57,7 @@ export default async function HomePage() {
             </article>
           ))}
         </div>
+        <NotificationEnable />
         <div className="security-note">
           مفاتيح Gemini وكلمة مرور الدخول لا تُرسل إلى المتصفح. لا تعتمد أي صياغة على افتراض واقعة أو مادة قانونية غير متحقق منها.
         </div>
