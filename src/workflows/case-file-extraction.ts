@@ -31,6 +31,19 @@ async function downloadPrivateBlob(pathname: string): Promise<Buffer> {
   return Buffer.concat(chunks);
 }
 
+async function setExtractionJobRunning(jobId: string): Promise<void> {
+  "use step";
+  const sql = db();
+  await sql`
+    update legal_jobs set status = 'running', updated_at = now()
+    where id = ${jobId}::uuid and status = 'queued'
+  `;
+  await sql`
+    insert into legal_job_events (job_id, event_type, details)
+    values (${jobId}::uuid, 'extraction_started', '{}'::jsonb)
+  `;
+}
+
 async function listPendingFiles(caseId: string): Promise<PendingFile[]> {
   "use step";
   const sql = db();
@@ -241,11 +254,7 @@ export async function caseFileExtractionWorkflow(caseId: string, jobId: string) 
   "use workflow";
   let currentFileId = "";
   try {
-    const sql = db();
-    await sql`
-      update legal_jobs set status = 'running', updated_at = now()
-      where id = ${jobId}::uuid and status = 'queued'
-    `;
+    await setExtractionJobRunning(jobId);
     const files = await listPendingFiles(caseId);
     let completedFiles = 0;
     let extractedCharacters = 0;
