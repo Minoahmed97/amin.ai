@@ -1,9 +1,9 @@
-import webpush from "web-push";
+import webpush, { type PushSubscription } from "web-push";
 import { neon } from "@neondatabase/serverless";
 
 type PushSubscriptionRecord = {
   endpoint_hash: string;
-  subscription: webpush.PushSubscription;
+  subscription: PushSubscription;
 };
 
 export async function notifyTaskCompletion(jobId: string, title: string, body: string) {

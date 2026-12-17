@@ -1,5 +1,6 @@
 "use client";
 
+import type { FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -11,7 +12,7 @@ export default function CaseManager({ cases }: { cases: CaseItem[] }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  async function createCase(event: React.FormEvent<HTMLFormElement>) {
+  async function createCase(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!title.trim() || busy) return;
     setBusy(true);

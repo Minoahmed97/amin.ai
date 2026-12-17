@@ -1,5 +1,6 @@
 "use client";
 
+import type { FormEvent } from "react";
 import { upload } from "@vercel/blob/client";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -13,7 +14,7 @@ export default function FileUploader({ caseId }: Props) {
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
 
-  async function handleUpload(event: React.FormEvent<HTMLFormElement>) {
+  async function handleUpload(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const selected = inputRef.current?.files;
     if (!selected?.length || busy) return;
@@ -49,15 +50,9 @@ export default function FileUploader({ caseId }: Props) {
       <p>صور أو PDF أو Word. تُرفع الملفات بالتتابع إلى مخزن خاص، وتُسجل في القضية فور اكتمال كل ملف.</p>
       <div className="field">
         <label htmlFor="case-files">اختيار الملفات</label>
-        <input
-          ref={inputRef}
-          id="case-files"
-          type="file"
-          multiple
+        <input ref={inputRef} id="case-files" type="file" multiple
           accept=".jpg,.jpeg,.png,.webp,.gif,.pdf,.doc,.docx,image/jpeg,image/png,image/webp,image/gif,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-          required
-          disabled={busy}
-        />
+          required disabled={busy} />
       </div>
       <button className="primary-button" disabled={busy} type="submit">
         {busy ? "جارٍ الرفع..." : "رفع وحفظ الملفات"}

@@ -1,6 +1,7 @@
 import { neon } from "@neondatabase/serverless";
 import { runGemini, type InlineImage } from "@/lib/gemini/client";
 import { buildLegalPrompt } from "@/lib/legal-prompts";
+import { notifyTaskCompletion } from "@/lib/push";
 
 type LegalJobType = "deconstruct" | "draft" | "extract" | "chat";
 type SourceMode = "free" | "deconstruct" | "files" | "chat";
@@ -154,8 +155,12 @@ export async function legalJobWorkflow(jobId: string) {
       if (continuationRequired) priorText = await readLegalJobResult(jobId);
     }
 
-    await completeLegalJob(jobId, continuationRequired ? "partial" : "completed");
-    return { jobId, status: continuationRequired ? "partial" : "completed", segments: segment };
+    const finalStatus = continuationRequired ? "partial" : "completed";
+    await completeLegalJob(jobId, finalStatus);
+    if (finalStatus === "completed") {
+      await notifyTaskCompletion(jobId, "اكتملت المهمة القانونية", "أصبحت نتيجة المهمة محفوظة وجاهزة للعرض داخل أمين.");
+    }
+    return { jobId, status: finalStatus, segments: segment };
   } catch (error) {
     await failLegalJob(jobId);
     throw error;
