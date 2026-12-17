@@ -85,6 +85,16 @@ export async function POST(request: Request) {
       `;
       const caseContext = caseRows[0] as { summary?: string; summary_updated_at?: string | null } | undefined;
       if (!caseContext) return NextResponse.json({ error: "ملف القضية غير موجود." }, { status: 404 });
+      if (parsed.data.jobType === "deconstruct") {
+        const unfinished = await sql`
+          select count(*)::int as total from case_files
+          where case_id = ${parsed.data.caseId}::uuid
+            and extraction_status in ('pending','processing')
+        `;
+        if (Number((unfinished[0] as { total?: number } | undefined)?.total || 0) > 0) {
+          return NextResponse.json({ error: "لا يزال استخراج بعض الملفات جارياً. انتظر اكتماله ثم ابدأ التفنيد." }, { status: 409 });
+        }
+      }
       let newFileText = "";
       if (parsed.data.jobType === "deconstruct") {
         const fileRows = await sql`
@@ -93,7 +103,7 @@ export async function POST(request: Request) {
           where case_id = ${parsed.data.caseId}::uuid
             and extraction_status = 'completed'
             and (${caseContext.summary_updated_at ?? null}::timestamptz is null
-              or created_at > ${caseContext.summary_updated_at ?? null}::timestamptz)
+              or coalesce(extracted_at, created_at) > ${caseContext.summary_updated_at ?? null}::timestamptz)
           order by created_at asc
         `;
         newFileText = (fileRows as Array<{ original_name: string; extracted_text: string }>)

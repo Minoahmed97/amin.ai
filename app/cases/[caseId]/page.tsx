@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import CaseRename from "@/components/case-rename";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import FileUploader from "@/components/file-uploader";
@@ -61,6 +62,7 @@ export default async function CaseDetailPage({
           <Link className="ghost-button" href={"/deconstruct?caseId=" + caseId}>فتح التفنيد</Link>
           <Link className="ghost-button" href={"/drafting?caseId=" + caseId}>فتح الصياغة</Link>
         </div>
+        <CaseRename caseId={caseId} currentTitle={caseRecord.title} />
         <FileUploader caseId={caseId} />
         <div className="section-heading"><h2>الأوراق المحفوظة</h2><span>{files.length} ملفاً</span></div>
         {files.length === 0 ? <div className="security-note">لم تُرفع أوراق لهذه القضية بعد.</div> : (

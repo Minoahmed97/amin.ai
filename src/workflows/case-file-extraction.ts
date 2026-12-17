@@ -205,6 +205,7 @@ async function completeFileExtraction(fileId: string): Promise<number> {
   await sql`
     update case_files
     set extracted_text = ${extractedText},
+        extracted_at = now(),
         extraction_status = 'completed'
     where id = ${fileId}::uuid
   `;

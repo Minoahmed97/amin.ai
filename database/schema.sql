@@ -19,6 +19,7 @@ create table if not exists case_files (
   byte_size bigint not null default 0,
   blob_pathname text not null unique,
   extracted_text text not null default '',
+  extracted_at timestamptz,
   extraction_status text not null default 'pending'
     check (extraction_status in ('pending','processing','completed','failed')),
   created_at timestamptz not null default now()
@@ -95,3 +96,6 @@ create table if not exists legal_job_events (
 );
 
 create index if not exists legal_job_events_job_created_idx on legal_job_events(job_id, created_at);
+
+
+alter table case_files add column if not exists extracted_at timestamptz;

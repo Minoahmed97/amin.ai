@@ -119,7 +119,7 @@ export default function LegalWorkspace({ mode, caseId }: Props) {
       setError("أدخل الوقائع أو استخرج نصوص المستندات أولاً.");
       return;
     }
-    if (mode === "draft" && !draftText.trim()) {
+    if (mode === "draft" && draftMode === "free" && !draftText.trim()) {
       setError("أدخل النص أو الوقائع التي ستُبنى عليها الصياغة.");
       return;
     }
@@ -134,7 +134,9 @@ export default function LegalWorkspace({ mode, caseId }: Props) {
       const prompt = mode === "deconstruct"
         ? "الوقائع والأوراق المقدمة:\n" + facts + "\n\nطلبات المحامي:\n" +
           (requests.trim() || "لم يحدد المحامي طلبات محددة؛ استخرج ما يلزم من الأوراق دون إضافة طلبات من عندك.")
-        : draftText;
+        : draftMode === "deconstruct"
+          ? "نفّذ حزمة التفنيد المحددة كما هي، دون إضافة طلبات أو وقائع أو إعادة تحليل."
+          : draftText;
       const sourceMode = mode === "deconstruct" ? "files" : draftMode;
       const response = await fetch("/api/jobs", {
         method: "POST",
