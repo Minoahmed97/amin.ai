@@ -111,6 +111,63 @@ async function failLegalJob(jobId: string): Promise<void> {
   `;
 }
 
+async function finalizeCaseArtifacts(jobId: string): Promise<void> {
+  "use step";
+  const sql = db();
+  const rows = await sql`
+    select id::text, case_id::text, job_type, input_payload, result_text
+    from legal_jobs where id = ${jobId}::uuid limit 1
+  `;
+  const job = rows[0] as {
+    id: string; case_id: string | null; job_type: LegalJobType;
+    input_payload: { documentType?: string }; result_text: string;
+  } | undefined;
+  if (!job || !job.case_id) return;
+
+  if (job.job_type === "draft") {
+    const title = job.input_payload.documentType || "الصياغة القانونية النهائية";
+    const documentType = job.input_payload.documentType || "مستند قانوني";
+    await sql`
+      insert into legal_documents (case_id, job_id, title, document_type, body)
+      values (${job.case_id}::uuid, ${job.id}::uuid, ${title}, ${documentType}, ${job.result_text})
+      on conflict (job_id) where job_id is not null
+      do update set body = excluded.body, title = excluded.title, document_type = excluded.document_type
+    `;
+    return;
+  }
+
+  if (job.job_type === "deconstruct") {
+    const caseRows = await sql`select summary from cases where id = ${job.case_id}::uuid limit 1`;
+    const previousSummary = String((caseRows[0] as { summary?: string } | undefined)?.summary || "");
+    const report = job.result_text.length > 26000
+      ? job.result_text.slice(0, 13000) + "\\n[مقتطف من وسط التقرير محذوف لتقليل طول الملخص]\\n" + job.result_text.slice(-13000)
+      : job.result_text;
+    const summaryResult = await runGemini({
+      purpose: "general",
+      prompt: [
+        "حدّث ملخصاً سياقياً موجزاً لملف قضية مصرية بناءً على ملخص سابق وتقرير تفنيد جديد.",
+        "لا تضف أي واقعة أو طلب أو مادة قانونية أو حكم قضائي غير وارد صراحة في النصوص المقدمة.",
+        "احتفظ بأسماء الأطراف والتواريخ والأرقام والطلبات والنقاط الإجرائية الهامة كما وردت.",
+        "ميّز المعلومات غير المؤكدة أو المتعارضة بوضوح، ولا تعتبر الاستنتاج واقعة ثابتة.",
+        "اكتب ملخصاً يصلح كسياق لمتابعة القضية، بحد أقصى 2500 كلمة.",
+        "",
+        "الملخص السابق:",
+        previousSummary || "لا يوجد ملخص سابق.",
+        "",
+        "تقرير التفنيد الجديد:",
+        report,
+      ].join("\\n"),
+    });
+    await sql`
+      update cases
+      set summary = ${summaryResult.text},
+          summary_updated_at = now(),
+          updated_at = now()
+      where id = ${job.case_id}::uuid
+    `;
+  }
+}
+
 export async function legalJobWorkflow(jobId: string) {
   "use workflow";
   try {
@@ -158,6 +215,7 @@ export async function legalJobWorkflow(jobId: string) {
     const finalStatus = continuationRequired ? "partial" : "completed";
     await completeLegalJob(jobId, finalStatus);
     if (finalStatus === "completed") {
+      await finalizeCaseArtifacts(jobId);
       await notifyTaskCompletion(jobId, "اكتملت المهمة القانونية", "أصبحت نتيجة المهمة محفوظة وجاهزة للعرض داخل أمين.");
     }
     return { jobId, status: finalStatus, segments: segment };

@@ -75,6 +75,38 @@ export async function POST(request: Request) {
   try {
     sql = getDb();
     let prompt = parsed.data.prompt;
+
+    // Bring only the rolling case summary and documents added after the last summary.
+    // Earlier file text is not resent on every follow-up, preventing prompt inflation.
+    if (parsed.data.caseId && parsed.data.sourceMode !== "deconstruct") {
+      const caseRows = await sql`
+        select summary, summary_updated_at
+        from cases where id = ${parsed.data.caseId}::uuid limit 1
+      `;
+      const caseContext = caseRows[0] as { summary?: string; summary_updated_at?: string | null } | undefined;
+      if (!caseContext) return NextResponse.json({ error: "ملف القضية غير موجود." }, { status: 404 });
+      let newFileText = "";
+      if (parsed.data.jobType === "deconstruct") {
+        const fileRows = await sql`
+          select original_name, extracted_text
+          from case_files
+          where case_id = ${parsed.data.caseId}::uuid
+            and extraction_status = 'completed'
+            and (${caseContext.summary_updated_at ?? null}::timestamptz is null
+              or created_at > ${caseContext.summary_updated_at ?? null}::timestamptz)
+          order by created_at asc
+        `;
+        newFileText = (fileRows as Array<{ original_name: string; extracted_text: string }>)
+          .map((file) => "المستند الجديد: " + file.original_name + "\\n" + file.extracted_text)
+          .join("\\n\\n");
+      }
+      prompt = [
+        caseContext.summary ? "ملخص سياق القضية المعتمد حتى آخر تحديث:\\n" + caseContext.summary : "",
+        newFileText ? "النصوص المستخرجة من المستندات الجديدة فقط:\\n" + newFileText : "",
+        parsed.data.prompt,
+      ].filter(Boolean).join("\\n\\n");
+    }
+
     if (parsed.data.sourceMode === "deconstruct" && parsed.data.sourceJobId) {
       const sourceRows = await sql`
         select result_text, case_id::text
