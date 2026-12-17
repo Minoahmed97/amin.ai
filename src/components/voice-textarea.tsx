@@ -1,6 +1,6 @@
 "use client";
 
-import type { FormEvent } from "react";
+import type { MouseEvent } from "react";
 import { useEffect, useRef, useState } from "react";
 
 type SpeechResult = { isFinal: boolean; 0: { transcript: string } };
@@ -41,7 +41,7 @@ export default function VoiceTextarea({
     recognitionRef.current = null;
   }, []);
 
-  function toggleVoice(event: FormEvent<HTMLButtonElement>) {
+  function toggleVoice(event: MouseEvent<HTMLButtonElement>) {
     event.preventDefault();
     if (listening) {
       recognitionRef.current?.stop();
@@ -64,10 +64,10 @@ export default function VoiceTextarea({
       recognition.lang = "ar-EG";
       recognition.continuous = true;
       recognition.interimResults = false;
-      recognition.onresult = (event) => {
+      recognition.onresult = (resultEvent) => {
         let transcript = "";
-        for (let index = event.resultIndex; index < event.results.length; index += 1) {
-          const result = event.results[index];
+        for (let index = resultEvent.resultIndex; index < resultEvent.results.length; index += 1) {
+          const result = resultEvent.results[index];
           if (result.isFinal) transcript += result[0].transcript;
         }
         if (transcript.trim()) {
@@ -75,8 +75,8 @@ export default function VoiceTextarea({
           onChange((value + separator + transcript.trim()).slice(0, maxLength));
         }
       };
-      recognition.onerror = (event) => {
-        setVoiceStatus(event.error === "not-allowed"
+      recognition.onerror = (recognitionError) => {
+        setVoiceStatus(recognitionError.error === "not-allowed"
           ? "لم يمنح المتصفح إذن استخدام الميكروفون."
           : "تعذر التقاط الصوت. تحقق من الميكروفون وصلاحيات المتصفح.");
         setListening(false);

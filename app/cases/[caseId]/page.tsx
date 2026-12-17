@@ -56,6 +56,10 @@ export default async function CaseDetailPage({
           <h1>{caseRecord.title}</h1>
           <p>{caseRecord.summary || "سيظهر هنا ملخص القضية بعد بدء التحليل."}</p>
         </div>
+        <div className="topbar-actions">
+          <a className="ghost-button" href={"/deconstruct?caseId=" + caseId}>فتح التفنيد</a>
+          <a className="ghost-button" href={"/drafting?caseId=" + caseId}>فتح الصياغة</a>
+        </div>
         <FileUploader caseId={caseId} />
         <div className="section-heading"><h2>الأوراق المحفوظة</h2><span>{files.length} ملفاً</span></div>
         {files.length === 0 ? <div className="security-note">لم تُرفع أوراق لهذه القضية بعد.</div> : (

@@ -8,13 +8,43 @@ import { legalJobWorkflow } from "@/workflows/legal-job";
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
+const jobTypes = ["deconstruct", "draft", "extract", "chat"] as const;
 const requestSchema = z.object({
-  jobType: z.enum(["deconstruct", "draft", "extract", "chat"]),
+  jobType: z.enum(jobTypes),
   sourceMode: z.enum(["free", "deconstruct", "files", "chat"]),
   caseId: z.string().uuid().optional(),
+  sourceJobId: z.string().uuid().optional(),
   prompt: z.string().trim().min(1).max(120000),
   documentType: z.string().trim().max(300).optional(),
 }).strict();
+
+export async function GET(request: Request) {
+  if (!requestHasValidSession(request)) {
+    return NextResponse.json({ error: "يلزم تسجيل الدخول." }, { status: 401 });
+  }
+  const url = new URL(request.url);
+  const requestedType = url.searchParams.get("jobType");
+  const requestedCase = url.searchParams.get("caseId");
+  const validType = requestedType ? z.enum(jobTypes).safeParse(requestedType) : { success: true as const, data: null };
+  if (!validType.success) return NextResponse.json({ error: "نوع المهمة غير صالح." }, { status: 400 });
+  if (requestedCase && !z.string().uuid().safeParse(requestedCase).success) {
+    return NextResponse.json({ error: "رقم القضية غير صالح." }, { status: 400 });
+  }
+  try {
+    const sql = getDb();
+    const jobs = await sql`
+      select id::text, case_id::text, job_type, source_mode, status,
+             result_text, progress, error_code, updated_at, completed_at
+      from legal_jobs
+      where (${validType.data}::text is null or job_type = ${validType.data}::text)
+        and (${requestedCase}::uuid is null or case_id = ${requestedCase}::uuid)
+      order by created_at desc limit 30
+    `;
+    return NextResponse.json({ jobs }, { headers: { "Cache-Control": "no-store" } });
+  } catch {
+    return NextResponse.json({ error: "تعذر تحميل المهام السابقة." }, { status: 503 });
+  }
+}
 
 export async function POST(request: Request) {
   if (!requestHasValidSession(request)) {
@@ -30,9 +60,40 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: "بيانات المهمة غير صالحة.", issues: parsed.error.issues }, { status: 400 });
   }
+  if ((parsed.data.sourceMode === "deconstruct") !== Boolean(parsed.data.sourceJobId) ||
+      (parsed.data.sourceMode === "deconstruct" && parsed.data.jobType !== "draft")) {
+    return NextResponse.json({ error: "يجب تحديد تقرير التفنيد عند استخدام مسار التنفيذ." }, { status: 400 });
+  }
 
+  let jobId: string | undefined;
+  let sql: ReturnType<typeof getDb> | undefined;
   try {
-    const sql = getDb();
+    sql = getDb();
+    let prompt = parsed.data.prompt;
+    if (parsed.data.sourceMode === "deconstruct" && parsed.data.sourceJobId) {
+      const sourceRows = await sql`
+        select result_text, case_id::text
+        from legal_jobs
+        where id = ${parsed.data.sourceJobId}::uuid
+          and job_type = 'deconstruct' and status = 'completed'
+        limit 1
+      `;
+      const source = sourceRows[0] as { result_text: string; case_id: string | null } | undefined;
+      if (!source || !source.result_text.trim()) {
+        return NextResponse.json({ error: "تقرير التفنيد المحدد غير مكتمل أو غير موجود." }, { status: 409 });
+      }
+      if (parsed.data.caseId && source.case_id !== parsed.data.caseId) {
+        return NextResponse.json({ error: "تقرير التفنيد لا ينتمي إلى ملف القضية المحدد." }, { status: 409 });
+      }
+      prompt = [
+        "حزمة التنفيذ القانونية المعتمدة من واجهة التفنيد (مصدرها التقرير المحدد، ويجب تنفيذها كما هي دون إعادة تحليل القضية):",
+        source.result_text,
+        "",
+        "تعليمات المحامي الإضافية للصياغة:",
+        parsed.data.prompt,
+      ].join("\n");
+    }
+
     const rows = await sql`
       insert into legal_jobs (case_id, job_type, source_mode, status, input_payload)
       values (
@@ -41,13 +102,14 @@ export async function POST(request: Request) {
         ${parsed.data.sourceMode},
         'queued',
         ${JSON.stringify({
-          prompt: parsed.data.prompt,
+          prompt,
           documentType: parsed.data.documentType,
+          sourceJobId: parsed.data.sourceJobId,
         })}::jsonb
       )
       returning id::text
     `;
-    const jobId = String((rows[0] as { id: string }).id);
+    jobId = String((rows[0] as { id: string }).id);
 
     const run = await start(legalJobWorkflow, [jobId]);
     await sql`
@@ -56,6 +118,12 @@ export async function POST(request: Request) {
     `;
     return NextResponse.json({ jobId, runId: run.runId, status: "queued" }, { status: 202 });
   } catch (error) {
+    if (jobId && sql) {
+      await sql`
+        update legal_jobs set status = 'failed', error_code = 'JOB_START_FAILED', updated_at = now()
+        where id = ${jobId}::uuid and status = 'queued'
+      `.catch(() => undefined);
+    }
     const code = error instanceof Error ? error.message : "JOB_START_FAILED";
     const safeCode = code === "DATABASE_URL_MISSING" ? code : "JOB_START_FAILED";
     return NextResponse.json({ error: "تعذر بدء المهمة.", code: safeCode }, { status: 503 });

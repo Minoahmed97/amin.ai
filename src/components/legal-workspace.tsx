@@ -1,5 +1,6 @@
 "use client";
 
+import type { FormEvent } from "react";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import VoiceTextarea from "@/components/voice-textarea";
@@ -58,8 +59,8 @@ export default function LegalWorkspace({ mode, caseId }: Props) {
           const data = await response.json().catch(() => ({}));
           if (alive && response.ok) {
             const candidates = (data.jobs || []) as LegalJob[];
-            setSourceJobs(candidates.filter((job) => job.status === "completed" || job.status === "partial"));
-            if (candidates[0]) setSourceJobId(candidates.find((job) => job.status === "completed")?.id || "");
+            setSourceJobs(candidates.filter((job) => job.status === "completed"));
+            setSourceJobId(candidates.find((job) => job.status === "completed")?.id || "");
           }
         }
       } catch (cause) {
@@ -98,7 +99,7 @@ export default function LegalWorkspace({ mode, caseId }: Props) {
     };
   }, [activeJob?.id, activeJob?.status, router]);
 
-  async function submitJob(event: React.FormEvent<HTMLFormElement>) {
+  async function submitJob(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
     if (mode === "deconstruct" && !facts.trim()) {
@@ -159,7 +160,7 @@ export default function LegalWorkspace({ mode, caseId }: Props) {
 
   return (
     <div className="workspace-layout">
-      <section className="module-card workspace-form">
+      <form onSubmit={submitJob} className="module-card workspace-form">
         <h2>{mode === "deconstruct" ? "مدخلات التفنيد" : "مدخلات الصياغة القانونية"}</h2>
         {mode === "deconstruct" ? (
           <>
@@ -182,11 +183,9 @@ export default function LegalWorkspace({ mode, caseId }: Props) {
               <div className="field">
                 <label htmlFor="source-job">تقرير التفنيد المعتمد</label>
                 <select id="source-job" value={sourceJobId} onChange={(event) => setSourceJobId(event.target.value)}>
-                  <option value="">اختر تقريراً مكتملًا</option>
+                  <option value="">اختر تقريراً مكتملاً</option>
                   {sourceJobs.map((job) => (
-                    <option key={job.id} value={job.id}>
-                      {job.id.slice(0, 8)} — {job.status === "completed" ? "مكتمل" : "جزئي"}
-                    </option>
+                    <option key={job.id} value={job.id}>{job.id.slice(0, 8)} — مكتمل</option>
                   ))}
                 </select>
                 <p className="voice-help">هذا المسار ينقل حزمة التفنيد المختارة دون إعادة تحليل الوقائع.</p>
@@ -202,15 +201,11 @@ export default function LegalWorkspace({ mode, caseId }: Props) {
               placeholder="أدخل الوقائع والمستندات المستخرجة وتعليمات الصياغة..." rows={10} required />
           </>
         )}
-        <button className="primary-button" type="button" onClick={(event) => {
-          const form = event.currentTarget.closest("form");
-          if (form) form.requestSubmit();
-        }} disabled={busy || loading}>
+        <button className="primary-button" type="submit" disabled={busy || loading}>
           {busy ? "جارٍ إرسال المهمة..." : mode === "deconstruct" ? "ابدأ التفنيد" : "ابدأ الصياغة"}
         </button>
-        <form onSubmit={submitJob} className="submit-proxy" aria-hidden="true" />
         {error ? <p className="error-message" role="alert">{error}</p> : null}
-      </section>
+      </form>
 
       <section className="module-card workspace-result">
         <div className="section-heading">

@@ -5,11 +5,11 @@ import PwaRegister from "@/components/pwa-register";
 import NotificationEnable from "@/components/notification-enable";
 
 const modules = [
-  { icon: "⚖", title: "التفنيد", description: "استخراج الوقائع من المستندات، تحليل نقاط القوة والضعف، وتحديد نوع العمل القانوني." },
-  { icon: "✍", title: "الصياغة القانونية", description: "مسار تنفيذ حزمة التفنيد ومسار الصياغة الحرة لأي عمل قضائي." },
+  { icon: "⚖", title: "التفنيد", description: "استخراج الوقائع من المستندات، تحليل نقاط القوة والضعف، وتحديد نوع العمل القانوني.", href: "/deconstruct" },
+  { icon: "✍", title: "الصياغة القانونية", description: "مسار تنفيذ حزمة التفنيد ومسار الصياغة الحرة لأي عمل قضائي.", href: "/drafting" },
   { icon: "▤", title: "خزينة النماذج السابقة", description: "حفظ نماذج Word والقوالب وتحليل أسلوب الكتابة دون تكرار الترويسة." },
   { icon: "▧", title: "محرر المستندات", description: "تنسيق المستندات القانونية والطباعة والتصدير إلى Word وPDF." },
-  { icon: "▣", title: "سجل القضايا المتداولة", description: "حفظ ملفات القضايا وتقاريرها وصياغاتها وملخص متابعة محدث." },
+  { icon: "▣", title: "سجل القضايا المتداولة", description: "حفظ ملفات القضايا وتقاريرها وصياغاتها وسجل خطوات العمل.", href: "/cases" },
   { icon: "☷", title: "المهام والإشعارات", description: "متابعة حالة المعالجة في الخلفية واستلام إشعار عند اكتمال المهمة." },
 ];
 
@@ -53,7 +53,9 @@ export default async function HomePage() {
               <div className="module-icon" aria-hidden="true">{item.icon}</div>
               <h3>{item.title}</h3>
               <p>{item.description}</p>
-              <span className="status-note">ضمن خطة التنفيذ</span>
+              {item.href
+                ? <p><a href={item.href}>فتح الوحدة ←</a></p>
+                : <span className="status-note">ضمن خطة التنفيذ</span>}
             </article>
           ))}
         </div>
