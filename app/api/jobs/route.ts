@@ -25,14 +25,11 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const requestedType = url.searchParams.get("jobType");
   const requestedCase = url.searchParams.get("caseId");
-  const validType = requestedType
-    ? z.enum(jobTypes).safeParse(requestedType)
-    : { success: true as const, data: null };
+  const validType = requestedType ? z.enum(jobTypes).safeParse(requestedType) : { success: true as const, data: null };
   if (!validType.success) return NextResponse.json({ error: "نوع المهمة غير صالح." }, { status: 400 });
   if (requestedCase && !z.string().uuid().safeParse(requestedCase).success) {
     return NextResponse.json({ error: "رقم القضية غير صالح." }, { status: 400 });
   }
-
   try {
     const sql = getDb();
     const jobs = await sql`
@@ -63,9 +60,8 @@ export async function POST(request: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: "بيانات المهمة غير صالحة.", issues: parsed.error.issues }, { status: 400 });
   }
-  const usesDeconstructPackage = parsed.data.sourceMode === "deconstruct";
-  if (usesDeconstructPackage !== Boolean(parsed.data.sourceJobId) ||
-      (usesDeconstructPackage && parsed.data.jobType !== "draft")) {
+  if ((parsed.data.sourceMode === "deconstruct") !== Boolean(parsed.data.sourceJobId) ||
+      (parsed.data.sourceMode === "deconstruct" && parsed.data.jobType !== "draft")) {
     return NextResponse.json({ error: "يجب تحديد تقرير التفنيد عند استخدام مسار التنفيذ." }, { status: 400 });
   }
 
@@ -74,8 +70,7 @@ export async function POST(request: Request) {
   try {
     sql = getDb();
     let prompt = parsed.data.prompt;
-
-    if (usesDeconstructPackage && parsed.data.sourceJobId) {
+    if (parsed.data.sourceMode === "deconstruct" && parsed.data.sourceJobId) {
       const sourceRows = await sql`
         select result_text, case_id::text
         from legal_jobs

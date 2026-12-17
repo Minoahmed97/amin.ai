@@ -141,6 +141,7 @@ export default function LegalWorkspace({ mode, caseId }: Props) {
         id: data.jobId, job_type: mode, source_mode: sourceMode, status: "queued",
         result_text: "", updated_at: new Date().toISOString(),
       });
+      router.refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "تعذر بدء المهمة.");
     } finally {
