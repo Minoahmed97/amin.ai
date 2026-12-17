@@ -55,7 +55,7 @@ export async function DELETE(
     `;
     const template = rows[0] as { blob_pathname: string } | undefined;
     if (!template) return NextResponse.json({ error: "النموذج غير موجود." }, { status: 404 });
-    await del(template.blob_pathname, { access: "private" });
+    await del(template.blob_pathname);
     await sql`delete from writing_templates where id = ${templateId}::uuid`;
     return NextResponse.json({ success: true });
   } catch {
