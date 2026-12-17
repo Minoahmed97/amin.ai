@@ -4,6 +4,7 @@ import type { FormEvent } from "react";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import VoiceTextarea from "@/components/voice-textarea";
+import JobChat from "@/components/job-chat";
 
 type Mode = "deconstruct" | "draft";
 type JobStatus = "queued" | "running" | "waiting" | "completed" | "partial" | "failed" | "cancelled";
@@ -258,6 +259,12 @@ export default function LegalWorkspace({ mode, caseId }: Props) {
                 ? <p>المهمة تعمل في الخلفية. يمكنك مغادرة الصفحة والعودة لاحقاً؛ النتيجة تُسترجع من الخادم.</p>
                 : null}
           </>
+        ) : null}
+        {activeJob?.status === "completed" && activeJob.result_text ? (
+          <JobChat
+            parentJobId={activeJob.id}
+            onApplied={(result) => setActiveJob((current) => current ? { ...current, result_text: result } : current)}
+          />
         ) : null}
       </section>
     </div>
