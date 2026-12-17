@@ -158,6 +158,31 @@ export default function LegalWorkspace({ mode, caseId }: Props) {
     }
   }
 
+  async function moveResultToEditor() {
+    if (!activeJob?.result_text || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const response = await fetch("/api/documents", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          caseId,
+          title: mode === "deconstruct" ? "ناتج التفنيد القانوني" : (documentType || "الصياغة القانونية النهائية"),
+          documentType: mode === "deconstruct" ? "تقرير تفنيد" : (documentType || "مستند قانوني"),
+          body: activeJob.result_text,
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "تعذر نقل النتيجة إلى المحرر.");
+      router.push("/editor?id=" + data.id);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "تعذر نقل النتيجة إلى المحرر.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="workspace-layout">
       <form onSubmit={submitJob} className="module-card workspace-form">
@@ -210,7 +235,12 @@ export default function LegalWorkspace({ mode, caseId }: Props) {
       <section className="module-card workspace-result">
         <div className="section-heading">
           <h2>{mode === "deconstruct" ? "تقرير التفنيد" : "نص الصياغة القانونية"}</h2>
-          {activeJob?.result_text ? <button className="ghost-light-button" type="button" onClick={copyResult}>نسخ النتيجة</button> : null}
+          {activeJob?.result_text ? (
+            <div className="topbar-actions">
+              <button className="ghost-light-button" type="button" onClick={copyResult}>نسخ النتيجة</button>
+              <button className="ghost-light-button" type="button" onClick={moveResultToEditor} disabled={busy}>نقل للمحرر</button>
+            </div>
+          ) : null}
         </div>
         {loading ? <p>جارٍ استرجاع آخر نتيجة محفوظة...</p> : null}
         {!loading && !activeJob ? <p className="voice-help">لا توجد نتيجة سابقة لهذه الواجهة حتى الآن.</p> : null}
