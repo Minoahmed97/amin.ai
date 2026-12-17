@@ -33,15 +33,20 @@ export default function VoiceTextarea({
   id, label, value, onChange, placeholder, rows = 7, required, maxLength = 60000,
 }: Props) {
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const latestValueRef = useRef(value);
   const [listening, setListening] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState("");
+
+  useEffect(() => {
+    latestValueRef.current = value;
+  }, [value]);
 
   useEffect(() => () => {
     recognitionRef.current?.stop();
     recognitionRef.current = null;
   }, []);
 
-  function toggleVoice(event: MouseEvent<HTMLButtonElement>) {
+  async function toggleVoice(event: MouseEvent<HTMLButtonElement>) {
     event.preventDefault();
     if (listening) {
       recognitionRef.current?.stop();
@@ -60,6 +65,13 @@ export default function VoiceTextarea({
     }
 
     try {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setVoiceStatus("المتصفح لا يتيح طلب إذن الميكروفون لهذا الموقع.");
+        return;
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      stream.getTracks().forEach((track) => track.stop());
+
       const recognition = new Recognition();
       recognition.lang = "ar-EG";
       recognition.continuous = true;
@@ -89,9 +101,12 @@ export default function VoiceTextarea({
       setVoiceStatus("تحدث الآن بالعربية؛ سيضيف المتصفح النص إلى المربع.");
       setListening(true);
       recognition.start();
-    } catch {
+    } catch (error) {
       setListening(false);
-      setVoiceStatus("تعذر بدء الإملاء الصوتي.");
+      const name = error instanceof Error ? error.name : "";
+      setVoiceStatus(name === "NotAllowedError" || name === "PermissionDeniedError"
+        ? "لم تمنح إذن استخدام الميكروفون."
+        : "تعذر بدء الإملاء الصوتي. تحقق من صلاحيات الميكروفون.");
     }
   }
 

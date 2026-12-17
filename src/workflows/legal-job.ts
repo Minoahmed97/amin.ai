@@ -111,6 +111,19 @@ async function failLegalJob(jobId: string): Promise<void> {
   `;
 }
 
+async function recordAuxiliaryFailure(jobId: string, operation: string): Promise<void> {
+  "use step";
+  const sql = db();
+  await sql`
+    insert into legal_job_events (job_id, event_type, details)
+    values (
+      ${jobId}::uuid,
+      'auxiliary_step_failed',
+      jsonb_build_object('operation', ${operation})
+    )
+  `;
+}
+
 async function finalizeCaseArtifacts(jobId: string): Promise<void> {
   "use step";
   const sql = db();
@@ -215,8 +228,16 @@ export async function legalJobWorkflow(jobId: string) {
     const finalStatus = continuationRequired ? "partial" : "completed";
     await completeLegalJob(jobId, finalStatus);
     if (finalStatus === "completed") {
-      await finalizeCaseArtifacts(jobId);
-      await notifyTaskCompletion(jobId, "اكتملت المهمة القانونية", "أصبحت نتيجة المهمة محفوظة وجاهزة للعرض داخل أمين.");
+      try {
+        await finalizeCaseArtifacts(jobId);
+      } catch {
+        await recordAuxiliaryFailure(jobId, "case-artifacts");
+      }
+      try {
+        await notifyTaskCompletion(jobId, "اكتملت المهمة القانونية", "أصبحت نتيجة المهمة محفوظة وجاهزة للعرض داخل أمين.");
+      } catch {
+        await recordAuxiliaryFailure(jobId, "push-notification");
+      }
     }
     return { jobId, status: finalStatus, segments: segment };
   } catch (error) {

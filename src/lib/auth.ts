@@ -61,7 +61,11 @@ export function requestHasValidSession(request: Request): boolean {
   const cookie = cookieHeader.split(";").map((part) => part.trim())
     .find((part) => part.startsWith(SESSION_COOKIE + "="));
   if (!cookie) return false;
-  return verifySessionToken(decodeURIComponent(cookie.slice(SESSION_COOKIE.length + 1)));
+  try {
+    return verifySessionToken(decodeURIComponent(cookie.slice(SESSION_COOKIE.length + 1)));
+  } catch {
+    return false;
+  }
 }
 
 export const sessionCookieOptions = {
